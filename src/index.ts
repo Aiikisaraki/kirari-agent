@@ -13,6 +13,7 @@
 //         仍是纯逻辑；dispatch 执行器与文件扫描由两端各自持有，本包不碰 IO。
 
 export * from "./types";
+export * from "./conversation";
 export * from "./schema";
 export * from "./store";
 export * from "./inject";
