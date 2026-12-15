@@ -182,3 +182,18 @@ describe("工具 schema 与截断策略", () => {
         expect(scopeKey(" ws ", " conn-1 ")).toBe("ws::conn-1");
     });
 });
+
+it("目录只保留当前作用域的公开状态字段", () => {
+    const registry = new CapabilityRegistry();
+    registry.register(builtin());
+    registry.registerFor("private", builtin({ scope: "connection", name: "other", id: "private-tool" }));
+    const entries = registry.inventory("public", () => ({
+        source: "builtin", device: "local", state: "registered", authorization: "unknown",
+        secret: "hidden",
+    }));
+    expect(entries).toEqual([{
+        id: "get_weather", name: "get_weather", scope: "builtin", kind: "tool",
+        source: "builtin", device: "local", state: "registered", authorization: "unknown",
+    }]);
+    expect(registry.inventory("public", () => null)).toEqual([]);
+});

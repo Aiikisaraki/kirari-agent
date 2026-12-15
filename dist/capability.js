@@ -160,6 +160,27 @@ class CapabilityRegistry {
     has(scopeId, name) {
         return this.resolve(scopeId, name) !== undefined;
     }
+    /** 从当前作用域可见的能力生成目录。宿主提供执行器状态和来源。 */
+    inventory(scopeId, describe) {
+        const entries = [];
+        for (const cap of this.list(scopeId)) {
+            const status = describe(cap);
+            if (!status)
+                continue;
+            const { source, providerId, device, state, authorization, lastVerifiedAt, failure } = status;
+            entries.push({
+                id: cap.id, name: cap.name, kind: cap.kind, scope: cap.scope,
+                source, device, state, authorization,
+                ...(providerId ? { providerId } : {}),
+                ...(status.attempts !== undefined ? { attempts: status.attempts } : {}),
+                ...(status.successes !== undefined ? { successes: status.successes } : {}),
+                ...(status.lastCompletedAt !== undefined ? { lastCompletedAt: status.lastCompletedAt } : {}),
+                ...(lastVerifiedAt !== undefined ? { lastVerifiedAt } : {}),
+                ...(failure ? { failure } : {}),
+            });
+        }
+        return entries;
+    }
     get size() {
         let n = this.builtin.size + this.global.size;
         for (const b of this.connections.values())

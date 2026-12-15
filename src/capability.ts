@@ -149,6 +149,30 @@ function matchesFilters(cap: Capability, opts?: ListCapabilitiesOptions): boolea
     return true;
 }
 
+export type CapabilityProvider = {
+    source: "builtin" | "connection" | "mcp" | "skill" | "extension" | "unknown";
+    providerId?: string;
+};
+
+export interface CapabilityStatus extends CapabilityProvider {
+    device: string;
+    state: "registered" | "unavailable" | "offline" | "disabled" | "unknown";
+    authorization: "allowed" | "denied" | "unknown";
+    /** 本次注册以来的执行器回执统计，按完成时间更新。 */
+    attempts?: number;
+    successes?: number;
+    lastCompletedAt?: number;
+    lastVerifiedAt?: number;
+    failure?: "denied" | "timeout" | "missing_executor" | "connection" | "execution";
+}
+
+export interface CapabilityEntry extends CapabilityStatus {
+    id: string;
+    name: string;
+    kind: CapabilityKind;
+    scope: CapabilityScope;
+}
+
 /**
  * 统一能力注册表。两端各持一个实例，把 builtin / global 注册到公共桶，
  * 把 connection 级能力按 scopeId 分桶。这样每个客户端只看到自己的 frontend 工具，
@@ -212,6 +236,27 @@ export class CapabilityRegistry {
 
     has(scopeId: string, name: string): boolean {
         return this.resolve(scopeId, name) !== undefined;
+    }
+
+    /** 从当前作用域可见的能力生成目录。宿主提供执行器状态和来源。 */
+    inventory(scopeId: string, describe: (cap: Capability) => CapabilityStatus | null): CapabilityEntry[] {
+        const entries: CapabilityEntry[] = [];
+        for (const cap of this.list(scopeId)) {
+            const status = describe(cap);
+            if (!status) continue;
+            const { source, providerId, device, state, authorization, lastVerifiedAt, failure } = status;
+            entries.push({
+                id: cap.id, name: cap.name, kind: cap.kind, scope: cap.scope,
+                source, device, state, authorization,
+                ...(providerId ? { providerId } : {}),
+                ...(status.attempts !== undefined ? { attempts: status.attempts } : {}),
+                ...(status.successes !== undefined ? { successes: status.successes } : {}),
+                ...(status.lastCompletedAt !== undefined ? { lastCompletedAt: status.lastCompletedAt } : {}),
+                ...(lastVerifiedAt !== undefined ? { lastVerifiedAt } : {}),
+                ...(failure ? { failure } : {}),
+            });
+        }
+        return entries;
     }
 
     get size(): number {
