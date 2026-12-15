@@ -25,3 +25,5 @@ export * from "./tasks";
 export * from "./jobs";
 export * from "./capability";
 export * from "./skill";
+
+export * from "./extensionProtocol";

@@ -40,4 +40,5 @@ __exportStar(require("./tasks"), exports);
 __exportStar(require("./jobs"), exports);
 __exportStar(require("./capability"), exports);
 __exportStar(require("./skill"), exports);
+__exportStar(require("./extensionProtocol"), exports);
 //# sourceMappingURL=index.js.map
