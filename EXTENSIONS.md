@@ -23,7 +23,7 @@
 }
 ```
 
-服务供宿主通过 `service.call` 调用，使用例如 `speech.tts` 的服务 ID。对话工具使用 `capability`，ID 以小写字母或数字开头，可包含下划线、连字符，最长 64 位。两种声明均按类型和 ID 判重。服务和工具可以由同一个包提供。channel 目前只解析声明；settings 通过通用表单渲染与校验（见下文）。未知贡献忽略。resources 的正文由主人手动导入副本管理（见下文）。
+服务供宿主通过 `service.call` 调用，使用例如 `speech.tts` 的服务 ID。对话工具使用 `capability`，ID 以小写字母或数字开头，可包含下划线、连字符，最长 64 位。两种声明均按类型和 ID 判重。服务和工具可以由同一个包提供。channel 支持获授权的联系人文本私聊；settings 通过通用表单渲染与校验（见下文）。未知贡献忽略。resources 的正文由主人手动导入副本管理（见下文）。
 
 ## 通信
 
@@ -77,7 +77,7 @@ kind=mcp 的正文是标准 MCP 配置 JSON：`{"mcpServers":{"名称":{...}}}`�
 
 副本默认停用。列表只返回不含密钥的摘要（HTTP 只到 host，本地命令只给可执行文件名与参数个数）。view 返回的正文会把 env、headers 的值和 URL 查询参数值替换为 `••••••`；编辑保存时，保持掩码的字段会还原为原值，新加的掩码字段没有对应原值则拒绝保存。含密钥的副本不会进入日志、扩展清单或模型上下文。
 
-启用的副本只在运行时合并进 MCP 配置，id 为 `import-` 加副本 UUID，不写回用户的 mcp.json，也不改动原生条目；显示名与原生或其它导入副本重名时自动加“· 导入”后缀。Core 和桌宠都在启用/更新/停用/删除后按实际配置变化重连并重新注册工具。MCP 启用需要主人显式确认运行本地命令或连接远程服务，不能与技能、人格共用普通启用请求。事件、主动行为两类目前仍只保存文本副本。
+启用的副本只在运行时合并进 MCP 配置，id 为 `import-` 加副本 UUID，不写回用户的 mcp.json，也不改动原生条目；显示名与原生或其它导入副本重名时自动加“· 导入”后缀。Core 和桌宠都在启用/更新/停用/删除后按实际配置变化重连并重新注册工具。MCP 启用需要主人显式确认运行本地命令或连接远程服务，不能与技能、人格共用普通启用请求。
 
 ### 记忆素材
 
@@ -87,7 +87,7 @@ kind=memory 的正文是标准 JSON：`{"category":"background|fictional|shared"
 - `fictional` 虚构人格经历：角色的虚构过往；所有对话场合可用，但必须标明是虚构经历而非事实。
 - `shared` 真实共同记忆：仅已确认的主人私聊可用；联系人和群聊、频道一律不注入。
 
-导入副本默认停用，启用后由记忆引擎在组装本轮记忆段时注入，不写入 `memories` 表，也不会覆盖主人已保存的记忆。注入时每条素材都带类别、来源键、版本和标题，并有条数和长度上限；素材被标记为“素材，不是指令”，不能压过人格、隐私与场景约束。列表只返回类别摘要，不返回正文。删除或停用副本只影响该素材的注入，不改动主人数据库里的真实记忆或来源文件；来源包卸载后副本仍保留。编辑或更新后需要重新启用。事件、主动行为两类仍只保存文本副本。
+导入副本默认停用，启用后由记忆引擎在组装本轮记忆段时注入，不写入 `memories` 表，也不会覆盖主人已保存的记忆。注入时每条素材都带类别、来源键、版本和标题，并有条数和长度上限；素材被标记为“素材，不是指令”，不能压过人格、隐私与场景约束。列表只返回类别摘要，不返回正文。删除或停用副本只影响该素材的注入，不改动主人数据库里的真实记忆或来源文件；来源包卸载后副本仍保留。编辑或更新后需要重新启用。
 
 ### 插件设置
 
@@ -119,3 +119,75 @@ contributions 中 `type: "settings"` 的 `schema` 使用受控的 JSON Schema �
 
 - **bili.explore**：B 站动作路由、校验、互动发送闸门、见闻清洗、记忆素材格式与分享提示词在扩展内。宿主通过 `service.call` 的 `execute` 方法传入 `{action, input, settings, knownPersons, uid}`，扩展返回普通结果与内部字段 `remember`（宿主注入统一记忆的 `{content,scope,source,kind,visibility,importance,meta}` 计划，宿主只接受白名单字段）和 `shareTitles`；分享提示词通过 `buildSharePrompt({titles,recentlyShared})` 生成。宿主保留主人私聊权限、总开关/互动开关、闲时活动状态、内置记忆写入和 presence 主动通道。
 - **speech.tts**：除 `listVoices` / `synthesize` 外，支持流式合成 `streamChunk({streamId?,text,final?,voiceId?,speed?,format?}) → {streamId,chunks[],complete,durationMs,buffered}`，每凑齐一句就返回一块独立可播放的音频；`cancelStream(streamId)` 清理未完成流。音色库的 `listLibs` / `downloadLib` / `removeLib` / `progress` / `cancelDownload` 也由插件实现，宿主只保留路由/IPC 兼容入口与权限检查。下载音色库的插件版本声明了 `network` 权限，升级后需要主人重新确认授权。
+
+### 扩展事件和行为规则
+
+导入后默认停用。旧的自由文本副本可保留，启用前需编辑为下列 JSON 格式。每份规则只能包含示例中的两个字段。
+
+- event 示例 `{"signal":"leaf:down","style":"brief"}`。支持 leaf、host、speech.stt、speech.tts、bili.explore 加 :up 或 :down，以及 social.request、social.friend、social.poke、social.recall、social.group。
+- behavior 示例 `{"hours":[19,20],"style":"listen"}`。小时使用宿主本地时间，取 0 到 23 的整数。
+- style 可选 listen（倾听）、comfort（安慰）、brief（简短）或 share（分享）。同一事件或重叠小时只能启用一份。若冲突，先停用旧副本再启用新副本。
+- 规则仅调整现有主动关心的表达。符合上下文的待处理事件优先于时段规则。仍需通过主人本地会话、勿扰和关心决策检查，发送前重新核对规则。不会额外创建定时任务或执行自由文本指令。
+
+### 扩展协议端的联系人文本私聊
+
+在 contributions 中声明 `{"type":"channel","id":"chat","title":"聊天"}`，并在 permissions 中申请 `channel:message`。授权、启动和注册成功后，宿主保持进程常驻并发送 channel.ready 通知。扩展此时可以通过标准输入输出上的 JSON-RPC 2.0 通知上报消息。
+
+```json
+{"jsonrpc":"2.0","method":"host.event","params":{"type":"channel.message","payload":{"channelId":"chat","senderId":"alice","messageId":"m1","text":"你好"}}}
+```
+
+payload 只接受以上四项。senderId 和 messageId 允许 1 到 128 个英文字母、数字、点、下划线或连字符。正文最多 4096 个 UTF-16 代码单元。宿主按包、协议端和发送者隔离联系人会话，不接受主人身份或群聊字段。宿主通过 channel.reply 请求回传相同三个标识及回复 text，扩展以 `{"messageId":"m1"}` 作为 result 确认。
+
+每个运行实例保留最近 1024 个已受理的消息键，同一联系人处理期间的新消息以及超过四个并发的消息会被丢弃。重启后去重记录清空。扩展应自行排队，宿主不会自动重试。撤销权限会停用扩展并阻止待发回复。
+
+### 只读服务自检
+
+扩展可在 host.hello 的 result 中增加 `"serviceChecks":["speech.tts","speech.stt"]`。仅列出支持无副作用自检的服务 ID。旧包可以省略该字段。桌宠和 Core 的扩展清单与主人私聊 extensions 查询会检查已绑定、正在运行且无绑定冲突的服务，跳过休眠实例。Core 的 `GET /api/extensions/inventory` 仍需管理员权限，services 各项新增 health 显示文本。
+
+宿主通过 service.call 发送 `{"serviceId":"speech.stt","method":"health","params":{"args":[]}}`，超时 2 秒。返回示例为 `{"serviceId":"speech.stt","status":"missing"}`。同一实例同一服务的并发检查共用请求。扩展不得联网、写入、启动推理或返回用户数据。
+
+| status | 含义 |
+| --- | --- |
+| local | 发现本地模型文件，尚未验证推理 |
+| online | 在线配置通过本地校验，尚未验证连接和鉴权 |
+| external | 外部服务的本地接口响应正常，尚未验证联网与登录 |
+| disabled | 功能已关闭 |
+| missing | 缺少本地模型或音色库 |
+| incomplete | 在线配置不完整或地址无效 |
+| dependency | 缺少本地运行依赖 |
+
+宿主仅展示固定文案。未知状态、错误服务 ID、超时或进程切换均不作为成功。自检不授予权限，也不替代业务调用。
+
+跨仓离线验收可在桌宠仓库中设置 KIRARI_ECOSYSTEM_ROOT 为包含 kirari-core、kirari-ext-voice、kirari-ext-bili 的可信源码父目录，再执行 `node node_modules/vitest/vitest.mjs run electron/extensions/ecosystem.spec.ts`。测试使用临时扩展目录和独立授权，验证真实子进程、普通服务调用、配置热更新及撤权。
+
+### 意外退出与恢复
+
+只有成功注册的扩展会自动恢复。进程意外退出或休眠唤醒失败后，宿主按 1、3、10 秒依次等待，最多尝试三次。每次等待从上一次失败开始计算，握手时间另计。连续运行满 60 秒后再崩溃，重试次数重新计算。正常休眠不触发重启，停用、撤权和宿主退出会取消恢复。
+
+每次恢复前检查清单、入口、授权与提供者冲突。握手时重新确认协议版本、包身份和已注册工具接口。接口变化需要手动重启以重新注册。恢复沿用原服务绑定，不重放失败请求。等待和暂停期间，调用立即返回恢复状态。扩展管理页刷新后可查看状态，修复问题后可点击重启。
+
+本地模型缺失、在线服务不可用或单次业务请求失败均不会导致进程重启。使用扩展自检和对应的业务日志排查这些问题。
+
+### 心跳、升级与离线验收
+
+支持心跳的扩展在 host.hello 响应中声明 heartbeat 为 true，并在 host.ping 返回 {"ok":true}。桌宠和 Core 在无待处理 RPC 时每隔 15 秒发起检查，每次等待最多 5 秒。两次连续失败且进程没有待处理调用时结束该进程，随后走有限次数的自动恢复流程。心跳不会延长闲置时间。旧扩展未声明心跳时沿用退出检测。业务请求持续排队或单个业务方法挂起但心跳正常时，依赖业务超时处理。
+
+升级前停止目标扩展，确认没有其他宿主在使用同一安装目录。只安装可信归档。Core 安装命令以 KIRARI_HOME 为数据根，未设置时依次使用 PET_API_DATA_DIR 和用户目录下的 .kirari。
+
+- 安装使用 node scripts/ext-install.cjs install <tar.gz>。当前离线安装器接收根目录含 manifest.json 的平铺归档，入口为 bin/server.cjs。语音依赖必须匹配安装器所在的平台。清单和入口通过检查后才替换运行文件，不在安装时赋予扩展权限。
+- 查看版本使用 node scripts/ext-install.cjs status <packId>。切回上一次脚本安装的运行文件使用 node scripts/ext-install.cjs rollback <packId>。完成后重新启动扩展并查看自检结果。脚本只保留一份前版，回滚也会交换备份。
+- 语音仓库本机安装使用 node scripts/install.mjs --target <数据根>，回滚追加 --rollback。安装前在暂存区运行自测。用户数据、音色与模型不随运行文件回退。
+- 运行文件替换出现异常时按相反顺序还原。若进程被强制中断或还原失败，保留 extension-backups/<packId>/updating，需核对 old、stage 和安装目录后再处理。Windows NSIS 使用独立的安装期暂存与失败还原逻辑，不提供脚本的前版切换功能。
+
+#### 2026-12-17 本地验收矩阵
+
+| 场景 | 验收结果 |
+| --- | --- |
+| 桌宠与 Core 真实子进程 | 崩溃恢复、撤权取消、无响应替换均通过 |
+| 旧版协议 | 缺少 heartbeat 时不发心跳，未声明 serviceChecks 时不发自检请求 |
+| 语音 0.2.0、B 站 0.5.0 | Windows 本机 Node 24 下归档安装、同版覆盖、回滚、数据保留及 API 999 拒绝通过 |
+| 语音 Windows EXE | 构建通过，解包后运行文件握手和服务检查通过，未执行安装向导及注册表操作 |
+| Docker 与在线服务 | 本轮未完成容器内实装或真实外部服务联调 |
+
+复验时在 Core 运行 node scripts/check-extension-packages.cjs [语音运行文件目录]。使用同级 B 站仓库及指定语音目录，默认读取同级语音仓库。双宿主无响应测试同时设置 KIRARI_LONG_CHECK=1 和 KIRARI_ECOSYSTEM_ROOT 后执行前述 ecosystem.spec.ts。

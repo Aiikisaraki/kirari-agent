@@ -4,7 +4,7 @@ export declare const EXTENSION_API_VERSION = 1;
  * 权限声明。装包时必须原样展示给用户 —— 一个"语音包"要不要联网、要不要读麦克风，
  * 用户有权在装之前就知道。
  */
-export type ExtensionPermission = "network" | "filesystem:models" | "filesystem:data" | "microphone" | "camera";
+export type ExtensionPermission = "network" | "filesystem:models" | "filesystem:data" | "microphone" | "camera" | "channel:message";
 /** 引擎启动方式。第一版只有 stdio 上的 JSON-RPC。 */
 export interface ExtensionEngineSpec {
     runtime: "sidecar";
@@ -127,6 +127,8 @@ export declare const EXTENSION_METHODS: {
     readonly capabilityList: "capability.list";
     /** sidecar → host：事件通知 { type, payload } */
     readonly event: "host.event";
+    readonly channelReady: "channel.ready";
+    readonly channelReply: "channel.reply";
     /** host → sidecar：某项设置已更新 { settingsId, values }（无需应答） */
     readonly settingsChanged: "settings.changed";
 };
@@ -163,3 +165,41 @@ export declare function inspectResources(manifest: ExtensionManifest, duplicate:
     requires: string[];
     reason: string;
 }[];
+export interface ChannelContact {
+    adapterId: string;
+    senderId: string;
+    text: string;
+}
+export declare function hasChannel(manifest: ExtensionManifest): boolean;
+export declare class ChannelBridge {
+    private readonly seen;
+    private readonly busy;
+    private readonly manifest;
+    constructor(manifest: ExtensionManifest);
+    receive(payload: unknown, respond: (contact: ChannelContact) => Promise<string | undefined>, reply: (message: Record<string, string>) => Promise<unknown>): Promise<boolean>;
+}
+export declare function serviceProbe(hello: unknown, request: (method: string, params: unknown, timeout: number) => Promise<unknown>): (serviceId: string) => Promise<string>;
+export declare function checkBindings<T extends {
+    key: string;
+    provider: string | null;
+    state: string;
+    reasons: string[];
+}>(services: T[], resolve: (packId: string) => ((id: string) => Promise<string>) | undefined): Promise<Awaited<T & {
+    health: string;
+}>[]>;
+export declare class ExtensionRecovery {
+    private retry?;
+    private timer?;
+    private attempts;
+    private stableSince?;
+    private phase;
+    private readonly delays;
+    enable(retry: () => Promise<void>): void;
+    get status(): string;
+    started(): void;
+    sleep(): void;
+    failed(): void;
+    cancel(): void;
+}
+export declare function capabilitySignature(tools: ExtensionTool[]): string;
+export declare function monitorExtension(hello: unknown, busy: () => boolean, ping: () => Promise<unknown>, hung: () => void): () => void;
